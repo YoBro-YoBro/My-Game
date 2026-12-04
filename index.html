@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>okmanokman</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="cv" width="1280" height="720" aria-label="Game scene"></canvas>
+  <div id="hud" class="hidden">
+    <div class="hud-left"><div id="hud-chapter"></div><div id="hud-progress"></div></div>
+    <div class="hud-right"><button id="btn-skip" class="btn small hidden" title="Skip (Space)">Skip ▸▸</button><button id="btn-pause" class="btn small" title="Pause (Esc)">❚❚</button></div>
+  </div>
+  <div id="narr" class="hidden"></div>
+  <div id="choices" class="hidden"></div>
+  <div id="interact" class="hidden"></div>
+  <div id="cards" class="hidden"></div>
+  <div id="screen" class="hidden"></div>
+  <div id="toasts"></div>
+  <noscript><div class="panel">This game needs JavaScript enabled.</div></noscript>
+</div>
+<script src="js/util.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/stickman.js"></script>
+<script src="js/props.js"></script>
+<script src="js/backgrounds.js"></script>
+<script src="js/timeline.js"></script>
+<script src="js/render.js"></script>
+<script src="js/save.js"></script>
+<script src="js/story/registry.js"></script>
+<script src="js/story/ch1.js"></script>
+<script src="js/story/ch2.js"></script>
+<script src="js/story/ch3.js"></script>
+<script src="js/story/ch4.js"></script>
+<script src="js/story/ch5.js"></script>
+<script src="js/story/ch6.js"></script>
+<script src="js/achievements.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
