@@ -4,7 +4,7 @@ const Save = (() => {
   const KEY = 'milo-quickstep-save-v1';
   const fresh = () => ({
     v: 1,
-    settings: { music: 0.5, sfx: 0.8, amb: 0.35, textSpeed: 1, animSpeed: 1, shake: true },
+    settings: { music: 0.5, sfx: 0.8, amb: 0.35, textSpeed: 1, animSpeed: 1, shake: true, graphics: 'high' },
     current: null,            // {chapter, node}
     unlocked: { 1: true },
     completed: {},            // chapter -> true

@@ -1,5 +1,5 @@
 'use strict';
-Story.chapter(1, { thumb: 'cell', title: 'Escaping the Prison', start: 'c1_cell', music: 'sneak', amb: 'hum', steps: 2,
+Story.chapter(1, { thumb: 'cell', introCine: 'c1_intro', title: 'Escaping the Prison', start: 'c1_cell', music: 'sneak', amb: 'hum', steps: 2,
   blurb: 'Milo is locked up for "aggressively borrowing" a bicycle. Time to check out early.' });
 
 // ---------------- Checkpoint 1: the cell ----------------
@@ -11,7 +11,9 @@ D('c1_cell', {
     cake: { type: 'emoji', ch: '🎂', x: 400, size: 44 }, vent: { type: 'vent', x: 450, y: 330, depth: 0.9 }, vent2: { type: 'vent', x: 780, y: 330, depth: 0.9 },
     cart: { type: 'cart', x: 1060 },
   },
-  intro: [['||', [['t', 0.5], ['a', 'milo', 'idle'], ['m', 'milo', { y: GY }, 0.25], ['w', 'milo', 520], ['f', 'milo', 1]], [['w', 'guard', 1060, 1.4], ['t', 0.4], ['w', 'guard', 1180, 1.2], ['f', 'guard', -1]]],
+  intro: c => c.run.cine_intro
+    ? [['t', 0.3], ['a', 'milo', 'idle'], ['m', 'milo', { y: GY }, 0.25], ['w', 'milo', 520], ['f', 'milo', -1], ['e', 'milo', 'smug'], ['s', 'milo', 'Okay. Escape plan. How hard can it be?']]
+    : [['||', [['t', 0.5], ['a', 'milo', 'idle'], ['m', 'milo', { y: GY }, 0.25], ['w', 'milo', 520], ['f', 'milo', 1]], [['w', 'guard', 1060, 1.4], ['t', 0.4], ['w', 'guard', 1180, 1.2], ['f', 'guard', -1]]],
     ['s', 'milo', 'Day three. The food is grey. The walls are grey. Even the soap is grey.'],
     ['s', 'guard', 'Lights out in ten, Quickstep!'], ['f', 'milo', -1], ['e', 'milo', 'smug'],
     ['s', 'milo', 'Lights out? Perfect. Time to leave.']],
@@ -80,7 +82,10 @@ F('c1_f_dynamite', { from: 'c1_cell', title: 'Short Fuse',
     ['set', 'milo', { soot: true }], ['e', 'milo', 'dizzy'], ['a', 'milo', 'flail'], ['m', 'milo', { x: 430, rot: 0.5 }, 0.25, 'out'], ['m', 'milo', { rot: 0 }, 0.2],
     ['a', 'milo', 'dizzy'], ['x', 'smoke', 430, 450], ['t', 1], ['s', 'milo', '*cough*'], ['s', 'guard', "Reinforced walls, buddy. Your eyebrows weren't."]] });
 
-S('c1_s_truck', { from: 'c1_cell', flags: ['rita'], run: ['route_truck'], next: 'c1_free',
+S('c1_s_truck', { from: 'c1_cell', flags: ['rita'], run: ['route_truck'], next: 'c1_free', cineAfter: 'c1_truck',
+  // with 3D available, the call plays here and the breakout itself is a full 3D cinematic
+  anim3d: [['hold', 'milo', '📱'], ['a', 'milo', 'hold'], ['s', 'milo', "Rita? It's Milo. Yes, prison again. No, a different one."], ['s', 'milo', '...Bring the big one.'],
+    ['hold', 'milo', null], ['a', 'milo', 'idle'], ['f', 'milo', -1], ['t', 0.3], ['snd', 'rumble'], ['shake', 4, 1.5], ['e', 'milo', 'shock'], ['a', 'milo', 'shock'], ['s', 'milo', 'Wait. Is the wall... humming?'], ['t', 0.4]],
   anim: [['hold', 'milo', '📱'], ['a', 'milo', 'hold'], ['s', 'milo', "Rita? It's Milo. Yes, prison again. No, a different one."],
     ['s', 'milo', '...Bring the big one.'], ['hold', 'milo', null], ['a', 'milo', 'idle'], ['w', 'milo', 600], ['f', 'milo', -1], ['t', 0.3],
     ['snd', 'rumble'], ['shake', 4, 1.5], ['e', 'milo', 'grin'], ['t', 1.1], ['P', 'truck', { type: 'truck', x: -320, rumble: true }], ['snd', 'crash'],
@@ -217,6 +222,7 @@ F('c1_f_bucket', { from: 'c1_hall', title: 'Push vs. Pull',
 
 // ---------------- The single Chapter 1 ending: every successful route converges here ----------------
 E('c1_free', {
+  cine: 'c1_dawn',
   bg: 'prison_road', music: 'calm', amb: 'wind',
   cast: c => Object.assign({ milo: { look: c.run.route_uniform ? 'milo_guard' : 'milo', x: -80 } }, c.run.route_truck ? { rita: { look: 'rita', x: -200, hidden: true } } : {}),
   props: c => (c.run.route_truck ? { truck: { type: 'truck', x: -420, scale: 0.8, rumble: true } } : c.run.route_trash ? { truck: { type: 'gtruck', x: -420, scale: 0.8 } } : {}),

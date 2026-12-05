@@ -8,14 +8,15 @@ const shots = process.argv.includes('--shots');
 const outDir = process.env.SHOTS || path.join(__dirname, '..', 'screenshots');
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' || m.text().includes('startChapter')) errors.push('console: ' + m.text()); });
   await page.goto(url);
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('milo-quickstep-save-v1', JSON.stringify({ v: 1, settings: { graphics: 'low', music: 0, sfx: 0, amb: 0 } })); });
   await page.reload();
+  if (!await page.evaluate(() => World3D.ok)) errors.push('WebGL 3D renderer did not start');
   await page.waitForTimeout(1500);
   const shot = async name => { if (shots) await page.screenshot({ path: path.join(outDir, name + '.png') }); };
   await shot('01-menu');
@@ -29,7 +30,7 @@ const outDir = process.env.SHOTS || path.join(__dirname, '..', 'screenshots');
       const p = await phase();
       const cards = await ev(() => !document.getElementById('cards').classList.contains('hidden'));
       if (cards || p === 'choices' || p === 'act') return { p, cards };
-      if (p === 'anim') await page.keyboard.press('Space');
+      if (p === 'anim' || p === 'cine' || p === 'precine') await page.keyboard.press('Space');
       await page.waitForTimeout(60);
     }
     throw new Error('Stuck in phase ' + await phase() + ' at ' + await ev(() => Game.node && Game.node.id) + ' mode ' + await ev(() => Game.mode) + '\n' + errors.join('\n'));
@@ -53,15 +54,16 @@ const outDir = process.env.SHOTS || path.join(__dirname, '..', 'screenshots');
   }
 
   async function playChapter(n, label) {
-    await ev(n => { UI.closeScreens(); Game.startChapter(n); }, n);
-    await page.waitForTimeout(900);
+    await ev(n => { UI.closeScreens(); UI.hideCards(); Game.startChapter(n); }, n);
+    // wait until the new chapter has really loaded (slow software rendering can stretch the transition)
+    for (let w = 0; w < 200; w++) { const st = await ev(() => [Game.phase, Game.node && Game.node.ch]); if ((st[0] === 'cine' || st[1] === n) && st[0] !== 'card') break; await page.waitForTimeout(100); }
     for (let guard = 0; guard < 300; guard++) {
       const { p, cards } = await settle(); steps++;
       const id = await ev(() => Game.node.id);
       if (cards) {
         const kind = await ev(() => Game.node.kind);
         if (kind === 'fail') { fails.add(id); await page.keyboard.press('c'); await page.waitForTimeout(700); continue; }
-        endings.add(id);
+        endings.add(id); console.log(`  ch${n} [${label}] -> ${id}`);
         return id;
       }
       if (p === 'choices') {
@@ -94,6 +96,7 @@ const outDir = process.env.SHOTS || path.join(__dirname, '..', 'screenshots');
   for (let n = 1; n <= 6; n++) for (let rep = 0; rep < 16; rep++) {
     const before = triedCount();
     await playChapter(n, 'p1');
+    console.log(`ch${n} rep ${rep}: tried ${before} -> ${triedCount()}`);
     if (triedCount() === before) break; // nothing new reachable in this chapter
   }
   // Pass 2: every flag on, so the flag-gated paths are exercised too.

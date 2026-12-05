@@ -1,12 +1,12 @@
 'use strict';
 // Draws a scene state: background, props, actors, particles, speech bubbles, caption cards, transitions.
 const Render = (() => {
-  let cv, c, bgName = 'title', parts = [], shakeAmt = 0, shakeT = 0, flashCol = null, flashT = 0, flashDur = 0;
+  let cv, c, o, stage, bc, bgName = 'title', parts = [], shakeAmt = 0, shakeT = 0, flashCol = null, flashT = 0, flashDur = 0;
   let iris = null; // {p: 0..1 closed amount}
   let shakeEnabled = true;
 
-  function init(canvas) { cv = canvas; c = cv.getContext('2d'); }
-  function setBg(name) { bgName = name; }
+  function init(canvas, overlay, stageEl) { cv = canvas; c = cv.getContext('2d'); o = overlay.getContext('2d'); stage = stageEl; bc = c; }
+  function setBg(name) { bgName = name; const on = World3D.use(name); stage.classList.toggle('no3d', !on); }
   const bgCanvas = () => BG.get(bgName).flat;
 
   // ---- particles
@@ -74,19 +74,19 @@ const Render = (() => {
   // ---- speech bubble: name tag + typewriter reveal (sized from the full line so it never jumps)
   function bubble(x, y, b, name) {
     const str = typeof b === 'string' ? b : b.text, shown = typeof b === 'string' ? str : str.slice(0, Math.ceil((b.el || 0) * 42));
-    c.font = `bold 21px ${U.FONT}`;
+    bc.font = `bold 21px ${U.FONT}`;
     const lines = U.wrap(c, str, 300), lh = 25;
-    const w = Math.max(...lines.map(l => c.measureText(l).width)) + 30, h = lines.length * lh + 20;
+    const w = Math.max(...lines.map(l => bc.measureText(l).width)) + 30, h = lines.length * lh + 20;
     const bx = U.clamp(x - w / 2, 10, 1270 - w), by = Math.max(name ? 34 : 10, y - h - 30);
-    c.save();
-    c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowOffsetY = 5; c.shadowBlur = 8;
-    U.poly(c, [[bx, by], [bx + w, by], [bx + w, by + h], [U.clamp(x + 12, bx + 20, bx + w - 10), by + h], [x, by + h + 22], [U.clamp(x - 8, bx + 10, bx + w - 30), by + h], [bx, by + h]], { fill: '#fff', lw: 3, amp: 0.6 });
-    c.shadowColor = 'transparent';
-    if (name) { c.font = `900 15px ${U.FONT}`; const nw = c.measureText(name).width + 18; U.poly(c, [[bx + 10, by - 20], [bx + 10 + nw, by - 20], [bx + 10 + nw, by + 4], [bx + 10, by + 4]], { fill: '#1d1c22', lw: 2, amp: 0.4 }); c.fillStyle = '#ffd24a'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(name, bx + 19, by - 8); }
-    c.font = `bold 21px ${U.FONT}`; c.fillStyle = '#161616'; c.textAlign = 'left'; c.textBaseline = 'top';
+    bc.save();
+    bc.shadowColor = 'rgba(0,0,0,0.35)'; bc.shadowOffsetY = 5; bc.shadowBlur = 8;
+    U.poly(bc, [[bx, by], [bx + w, by], [bx + w, by + h], [U.clamp(x + 12, bx + 20, bx + w - 10), by + h], [x, by + h + 22], [U.clamp(x - 8, bx + 10, bx + w - 30), by + h], [bx, by + h]], { fill: '#fff', lw: 3, amp: 0.6 });
+    bc.shadowColor = 'transparent';
+    if (name) { bc.font = `900 15px ${U.FONT}`; const nw = bc.measureText(name).width + 18; U.poly(bc, [[bx + 10, by - 20], [bx + 10 + nw, by - 20], [bx + 10 + nw, by + 4], [bx + 10, by + 4]], { fill: '#1d1c22', lw: 2, amp: 0.4 }); bc.fillStyle = '#ffd24a'; bc.textAlign = 'left'; bc.textBaseline = 'middle'; bc.fillText(name, bx + 19, by - 8); }
+    bc.font = `bold 21px ${U.FONT}`; bc.fillStyle = '#161616'; bc.textAlign = 'left'; bc.textBaseline = 'top';
     let left = shown.length;
-    lines.forEach((l, i) => { if (left <= 0) return; const part = l.slice(0, left); left -= l.length + 1; c.fillText(part, bx + w / 2 - c.measureText(l).width / 2, by + 11 + i * lh); });
-    c.restore();
+    lines.forEach((l, i) => { if (left <= 0) return; const part = l.slice(0, left); left -= l.length + 1; bc.fillText(part, bx + w / 2 - bc.measureText(l).width / 2, by + 11 + i * lh); });
+    bc.restore();
   }
   function headPos(A) { const s = (A.scale ?? 1) * 1.3; return [A.x + Math.sin(A.rot || 0) * 150 * s, A.y - Math.cos(A.rot || 0) * 150 * s]; }
 
@@ -97,12 +97,13 @@ const Render = (() => {
 
   // ---- character shadows, projected onto the floor away from the scene's key light
   let shCv = null, shC = null;
-  function shadows(actors, skew, lt0) {
+  function shadows(actors, skew, lt0, xf) {
     if (!shCv) { shCv = document.createElement('canvas'); shCv.width = 1280; shCv.height = 720; shC = shCv.getContext('2d'); }
-    shC.setTransform(1, 0, 0, 1, 0, 0); shC.clearRect(0, 0, 1280, 720); shC.setTransform(c.getTransform());
+    shC.setTransform(1, 0, 0, 1, 0, 0); shC.clearRect(0, 0, 1280, 720); if (!xf) shC.setTransform(c.getTransform());
     let any = false;
     for (const [, A] of actors) {
       if (A.hidden || A.y > GY + 40 || A.noShadow) continue;
+      if (xf && !xf(shC, A)) continue;
       const S = (A.scale ?? 1) * 1.3, h = GY - A.y;
       shC.save(); shC.globalAlpha = 1; shC.fillStyle = '#000';
       shC.beginPath(); shC.ellipse(A.x, GY + 2, 26 * S * (1 - U.clamp(h / 500) * 0.6), 6 * S, 0, 0, 6.28); shC.fill(); shC.restore();
@@ -148,12 +149,18 @@ const Render = (() => {
 
   // S = evaluated scene state; clock = seconds since node start (drives idle animation)
   function draw(S, clock, opts = {}) {
-    const B = BG.get(bgName), L = B.light;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, 1280, 720);
+    const L = BG.lightOf(bgName);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 1280, 720);
+    o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, 1280, 720);
+    stage.style.transform = shakeT > 0 ? `translate(${(Math.random() - 0.5) * shakeAmt * 2}px,${(Math.random() - 0.5) * shakeAmt * 2}px)` : '';
+    camNow = S.cam || { x: 640, y: 360, z: 1 };
+    if (World3D.active()) draw3D(S, clock, L); else draw25D(S, clock, L);
+    overlays(S, clock, opts, L);
+  }
+  // Painted parallax layers (used when WebGL is unavailable, and for scenes without a 3D set).
+  function draw25D(S, clock, L) {
+    const B = BG.get(bgName), cam = camNow;
     c.save();
-    if (shakeT > 0) c.translate((Math.random() - 0.5) * shakeAmt * 2, (Math.random() - 0.5) * shakeAmt * 2);
-    const cam = camNow = S.cam || { x: 640, y: 360, z: 1 };
     c.translate(640, 360); c.scale(cam.z, cam.z); c.translate(-cam.x, -cam.y);
     for (const l of B.layers) { if (l.p >= 1) continue; drawLayer(l, B.M); if (l.name === 'sky') skyLife(L, clock); }
     for (const l of B.layers) if (l.name === 'mid') drawLayer(l, B.M);
@@ -169,25 +176,82 @@ const Render = (() => {
     for (const p of props) if (p.layer === 2) drawProp(p);
     for (const l of B.layers) if (l.name === 'fg') drawLayer(l, B.M);
     if (S.dark > 0) { c.fillStyle = `rgba(5,8,20,${S.dark})`; c.fillRect(-400, -400, 2080, 1520); }
+    bc = c;
     for (const [, A] of actors) if (A.bubble && !A.hidden) { const [hx, hy] = headPos(A); bubble(hx, hy - 10, A.bubble, (Stick.LOOKS[A.look] || {}).name); }
     c.restore();
-    // screen-space grade + vignette
-    if (L.grade) { c.fillStyle = L.grade; c.fillRect(0, 0, 1280, 720); }
-    const vg = c.createRadialGradient(640, 360, 300, 640, 360, 820); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,0,${L.vignette ?? 0.45})`); c.fillStyle = vg; c.fillRect(0, 0, 1280, 720);
-    if (alarmT > 0) { c.fillStyle = `rgba(255,30,20,${0.12 * (0.5 + 0.5 * Math.sin(clock * 12))})`; c.fillRect(0, 0, 1280, 720); }
+  }
+  // True 3D set: WebGL draws the environment; 2D characters and props are drawn where the perspective camera
+  // projects their stage position, scaled by distance, between the back and front 3D layers.
+  function draw3D(S, clock, L) {
+    World3D.setCamera(camNow); World3D.syncProps(S.props, clock); World3D.render(clock, 0, alarmT > 0);
+    const boil = Math.floor(clock * 7), props = Object.values(S.props), actors = Object.entries(S.actors);
+    const place = (ctx, x, y, z) => { const p = World3D.project(x, y, z); if (!p) return false; ctx.setTransform(p.s, 0, 0, p.s, p.x - p.s * x, p.y - p.s * y); return true; };
+    const zOf = p => p.z ?? (p.depth && p.depth < 1 ? World3D.backZ() + 6 : 0);
+    const drawProp = p => {
+      if (p.hidden || World3D.is3DProp(p.type)) return;
+      if (p.type === 'mask') return drawMask(p);
+      if (place(c, p.x ?? 640, p.y ?? GY, zOf(p))) Props.draw(c, p, clock);
+    };
+    for (const p of props) if (!p.layer) drawProp(p);
+    shadows(actors, L.sun || 0, clock, (ctx, A) => place(ctx, A.x, A.y, A.z || 0));
+    for (const [, A] of actors) if (!A.hidden && place(c, A.x, A.y, A.z || 0)) Stick.draw(c, A, clock - A.animT0, boil);
+    for (const p of props) if (p.layer === 1) drawProp(p);
+    if (place(c, 640, 360, 0)) drawParts();
+    for (const p of props) if (p.layer === 2) drawProp(p);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    if (S.dark > 0) { o.fillStyle = `rgba(5,8,20,${S.dark})`; o.fillRect(0, 0, 1280, 720); }
+    bc = o;
+    for (const [, A] of actors) if (A.bubble && !A.hidden) { const [hx, hy] = headPos(A), p = World3D.project(hx, hy, A.z || 0); if (p) bubble(p.x, p.y - 10, A.bubble, (Stick.LOOKS[A.look] || {}).name); }
+  }
+  // A mask re-paints part of the environment over the characters, so they appear to go behind it.
+  function drawMask(p) {
+    const a = World3D.project(p.x - p.w / 2, p.y - p.h, 0), b = World3D.project(p.x + p.w / 2, p.y, 0), gl = World3D.canvas;
+    if (!a || !b || !gl) return;
+    const x = Math.max(0, a.x), y = Math.max(0, a.y), w = Math.min(1280, b.x) - x, h = Math.min(720, b.y) - y;
+    if (w > 0 && h > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(gl, x, y, w, h, x, y, w, h); c.restore(); }
+  }
+  function overlays(S, clock, opts, L) {
+    if (L.grade) { o.fillStyle = L.grade; o.fillRect(0, 0, 1280, 720); }
+    const vg = o.createRadialGradient(640, 360, 300, 640, 360, 820); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,0,${L.vignette ?? 0.45})`); o.fillStyle = vg; o.fillRect(0, 0, 1280, 720);
+    if (alarmT > 0) { o.fillStyle = `rgba(255,30,20,${0.1 * (0.5 + 0.5 * Math.sin(clock * 12))})`; o.fillRect(0, 0, 1280, 720); }
     if (S.caption) { // "3 HOURS LATER" style card
       const p = S.caption.p, a = p < 0.15 ? p / 0.15 : p > 0.85 ? (1 - p) / 0.15 : 1;
-      c.save(); c.globalAlpha = a; c.fillStyle = '#121117'; c.fillRect(0, 0, 1280, 720);
-      U.text(c, S.caption.text, 640, 360, { font: `900 56px ${U.FONT}`, color: '#ffd24a', outline: 6, ocolor: '#000' }); c.restore();
+      o.save(); o.globalAlpha = a; o.fillStyle = '#121117'; o.fillRect(0, 0, 1280, 720);
+      U.text(o, S.caption.text, 640, 360, { font: `900 56px ${U.FONT}`, color: '#ffd24a', outline: 6, ocolor: '#000' }); o.restore();
     }
-    if (flashT > 0) { c.save(); c.globalAlpha = flashT / flashDur; c.fillStyle = flashCol; c.fillRect(0, 0, 1280, 720); c.restore(); }
-    if (opts.letterbox) { c.fillStyle = '#000'; c.fillRect(0, 0, 1280, 40 * opts.letterbox); c.fillRect(0, 720 - 40 * opts.letterbox, 1280, 40 * opts.letterbox); }
+    if (flashT > 0) { o.save(); o.globalAlpha = flashT / flashDur; o.fillStyle = flashCol; o.fillRect(0, 0, 1280, 720); o.restore(); }
+    if (opts.letterbox) { o.fillStyle = '#000'; o.fillRect(0, 0, 1280, 40 * opts.letterbox); o.fillRect(0, 720 - 40 * opts.letterbox, 1280, 40 * opts.letterbox); }
     if (iris) drawIris(iris.p);
+    drawDissolve();
+  }
+  function cineOverlay() {
+    o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, 1280, 720); stage.style.transform = '';
+    o.fillStyle = '#000'; o.fillRect(0, 0, 1280, 84); o.fillRect(0, 636, 1280, 84); // 2.39:1 cinema bars
+    if (iris) drawIris(iris.p);
+    drawDissolve();
+  }
+  // Cross-dissolve: a still of the previous picture fades out over whatever is now on screen.
+  let diss = null;
+  function dissolve(img, dur = 0.9) { diss = { img, t0: performance.now(), dur }; }
+  function drawDissolve() {
+    if (!diss) return;
+    const k = (performance.now() - diss.t0) / 1000 / diss.dur;
+    if (k >= 1) { diss = null; return; }
+    o.save(); o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1 - U.ease.inOut(k); o.drawImage(diss.img, 0, 0); o.restore();
+  }
+  // Everything currently on screen, flattened into one image (used for dissolves).
+  function snapshot(extra) {
+    const s = document.createElement('canvas'); s.width = 1280; s.height = 720; const x = s.getContext('2d');
+    if (World3D.active()) x.drawImage(World3D.canvas, 0, 0);
+    x.drawImage(cv, 0, 0); if (World3D.active()) x.drawImage(document.getElementById('glf'), 0, 0);
+    if (extra) x.drawImage(extra, 0, 0);
+    x.drawImage(o.canvas, 0, 0);
+    return s;
   }
   function drawIris(p) {
     if (p <= 0) return;
-    c.save(); c.fillStyle = '#0b0b0b'; c.beginPath(); c.rect(0, 0, 1280, 720);
-    const r = Math.max(0, (1 - p) * 760); c.arc(640, 360, r, 0, Math.PI * 2, true); c.fill('evenodd'); c.restore();
+    o.save(); o.setTransform(1, 0, 0, 1, 0, 0); o.fillStyle = '#0b0b0b'; o.beginPath(); o.rect(0, 0, 1280, 720);
+    const r = Math.max(0, (1 - p) * 760); o.arc(640, 360, r, 0, Math.PI * 2, true); o.fill('evenodd'); o.restore();
   }
-  return { init, setBg, bgCanvas, draw, fx, update, shake, flash, clearFx, headPos, alarm, setIris: v => (iris = v), setShake: v => (shakeEnabled = v) };
+  return { init, setBg, bgCanvas, draw, dissolve, snapshot, cineOverlay, fx, update, shake, flash, clearFx, headPos, alarm, setIris: v => (iris = v), setShake: v => (shakeEnabled = v) };
 })();

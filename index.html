@@ -8,7 +8,15 @@
 </head>
 <body>
 <div id="app">
-  <canvas id="cv" width="1280" height="720" aria-label="Game scene"></canvas>
+  <div id="stage">
+    <canvas id="gl" width="1280" height="720" aria-hidden="true"></canvas>
+    <canvas id="cv" width="1280" height="720" aria-label="Game scene"></canvas>
+    <canvas id="glf" width="1280" height="720" aria-hidden="true"></canvas>
+    <canvas id="cine" class="hidden" width="1280" height="720" aria-hidden="true"></canvas>
+    <canvas id="ov" width="1280" height="720" aria-hidden="true"></canvas>
+  </div>
+  <div id="subs" class="hidden"></div>
+  <div id="cinetitle" class="hidden"></div>
   <div id="hud" class="hidden">
     <div class="hud-left"><div id="hud-chapter"></div><div id="hud-progress"></div></div>
     <div class="hud-right"><button id="btn-skip" class="btn small hidden" title="Skip (Space)">Skip ▸▸</button><button id="btn-pause" class="btn small" title="Pause (Esc)">❚❚</button></div>
@@ -21,12 +29,15 @@
   <div id="toasts"></div>
   <noscript><div class="panel">This game needs JavaScript enabled.</div></noscript>
 </div>
+<script src="js/vendor/three.min.js"></script>
 <script src="js/util.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/stickman.js"></script>
 <script src="js/props.js"></script>
 <script src="js/backgrounds.js"></script>
 <script src="js/timeline.js"></script>
+<script src="js/world3d.js"></script>
+<script src="js/scenes3d.js"></script>
 <script src="js/render.js"></script>
 <script src="js/save.js"></script>
 <script src="js/story/registry.js"></script>
@@ -38,6 +49,7 @@
 <script src="js/story/ch6.js"></script>
 <script src="js/achievements.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/cinema3d.js"></script>
 <script src="js/game.js"></script>
 <script src="js/main.js"></script>
 </body>

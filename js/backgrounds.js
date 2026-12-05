@@ -319,5 +319,5 @@ const BG = (() => {
     return (cache[name] = { layers, flat, light: LIGHT[name] || LIGHT.title, M });
   }
   function thumb(name, w = 320, h = 180) { const s = get(name), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.drawImage(s.flat, 0, 0, w, h); for (const l of s.layers) if (l.name === 'fg') c.drawImage(l.cv, M, M, W, H, 0, 0, w, h); return cv.toDataURL('image/jpeg', 0.82); }
-  return { get, thumb, names: () => Object.keys(DRAW), M, DEPTH };
+  return { get, thumb, lightOf: n => LIGHT[n] || LIGHT.title, names: () => Object.keys(DRAW), M, DEPTH };
 })();

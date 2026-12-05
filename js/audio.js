@@ -90,6 +90,26 @@ const Sound = (() => {
     unlock: () => { tone({ f: 600, type: 'square', dur: 0.06, v: 0.12 }); tone({ f: 900, type: 'square', dur: 0.15, v: 0.12, when: 0.08 }); noise({ dur: 0.15, v: 0.3, f: 800, when: 0.2 }); },
     tick: () => tone({ f: 2200, type: 'square', dur: 0.02, v: 0.08 }),
   };
+  // Character "voice": a babble of vowel-shaped blips at a per-character pitch, timed to the line.
+  const PITCH = { milo: 1, rita: 1.4, guard: 0.78, warden: 0.68, baron: 0.66, agent: 0.72, crew: 0.85, teller: 1.25, citizen: 1.1, citizen2: 1.4, janitor: 0.8, sci: 1.1, inmate: 0.62 };
+  const FORMANT = { a: 820, e: 560, i: 340, o: 520, u: 380, y: 420 };
+  function voice(look, text, dur = 3) {
+    if (!ac || vol.sfx <= 0) return;
+    const base = 185 * (PITCH[look] ?? PITCH[String(look).split('_')[0]] ?? 1);
+    const syl = String(text).replace(/\([^)]*\)/g, '').match(/[aeiouy]+[^aeiouy\s.!?,]*|[.!?,]/gi) || [];
+    let tt = 0;
+    for (const s of syl) {
+      if (tt > dur * 0.92) break;
+      if (/[.!?,]/.test(s)) { tt += 0.13; continue; }
+      const t0 = ac.currentTime + tt, o = ac.createOscillator(), bp = ac.createBiquadFilter(), g = ac.createGain();
+      const f = base * (0.9 + Math.random() * 0.22) * (/[!?]/.test(text) ? 1.06 : 1);
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t0); o.frequency.linearRampToValueAtTime(f * 0.94, t0 + 0.08);
+      bp.type = 'bandpass'; bp.frequency.value = FORMANT[s[0].toLowerCase()] || 600; bp.Q.value = 2.5;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.32, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.085);
+      o.connect(bp); bp.connect(g); g.connect(sfxBus); o.start(t0); o.stop(t0 + 0.1);
+      tt += 0.078 + Math.random() * 0.03;
+    }
+  }
   function play(name) { if (!ac || !SFX[name]) return; try { SFX[name](); } catch (e) { /* audio is best-effort */ } }
 
   // ---- Music: a tiny chord-based sequencer. Each song = progression + rhythm patterns.
@@ -142,5 +162,5 @@ const Sound = (() => {
     const g = ac.createGain(); g.gain.value = a[1];
     ambSrc.connect(ambFilter); ambFilter.connect(g); g.connect(ambBus); ambSrc.start();
   }
-  return { init, resume, play, setMusic, setAmbient, setVolumes, has: n => !!SFX[n], names: () => Object.keys(SFX) };
+  return { init, resume, play, voice, setMusic, setAmbient, setVolumes, has: n => !!SFX[n], names: () => Object.keys(SFX) };
 })();

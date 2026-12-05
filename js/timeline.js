@@ -75,6 +75,7 @@ const TL = (() => {
           actor(who);
           const text = op[2], dur = op[3] || Math.max(1.3, 0.6 + text.length * 0.045);
           ev(t, t + dur, (S, p) => { S.actors[who].bubble = p < 1 ? { text, el: p * dur } : null; });
+          const look = actor(who).look; ev(t, t, null, g => g.voice && g.voice(look, text, dur));
           return k === 's' ? t + dur : t;
         }
         case 't': return t + op[1];

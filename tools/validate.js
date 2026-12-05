@@ -38,7 +38,7 @@ for (const n of Story.all()) {
       for (const a of Object.values(init.actors)) if (!Stick.LOOKS[a.look]) errs.push(`${n.id}: unknown look ${a.look}`);
       for (const p of Object.values(init.props)) if (!Props.types[p.type]) errs.push(`${n.id}: unknown prop ${p.type}`);
       const ops = (n.kind === 'decision' ? Story.resolve(n.intro, c) : Story.resolve(n.anim, c)) || [];
-      checkOps(n.id, ops);
+      checkOps(n.id, ops); if (n.anim3d) { checkOps(n.id, n.anim3d); TL.compile(init, n.anim3d); }
       const tl = TL.compile(init, ops);
       TL.evaluate(tl, tl.dur / 2); TL.evaluate(tl, tl.dur);
       if (n.kind !== 'decision' && tl.dur < 1) warn.push(`${n.id}: very short animation (${tl.dur.toFixed(1)}s)`);

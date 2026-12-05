@@ -162,7 +162,8 @@ const Stick = (() => {
       ctx.beginPath(); ctx.arc(0, 0, 15, 0, PI * 2); ctx.fillStyle = g; ctx.fill();
       ctx.lineWidth = 2.4; ctx.strokeStyle = col; ctx.stroke();
     }
-    if (!opts.shadow) drawFace(ctx, A.expr || 'n', f, lt, look, A.soot);
+    const talk = A.bubble && typeof A.bubble === 'object' && A.bubble.el * 42 < A.bubble.text.length;
+    if (!opts.shadow) drawFace(ctx, A.expr || 'n', f, lt, look, A.soot, talk);
     drawHat(ctx, look, f, lt);
     ctx.restore();
 
@@ -170,7 +171,7 @@ const Stick = (() => {
     ctx.restore();
   }
 
-  function drawFace(ctx, e, f, t, look, soot) {
+  function drawFace(ctx, e, f, t, look, soot, talk) {
     const ink = soot ? '#eee' : '#161616';
     ctx.fillStyle = ink; ctx.strokeStyle = ink; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
     const ex1 = 1 * f, ex2 = 9 * f, ey = -3;
@@ -190,7 +191,8 @@ const Stick = (() => {
     if (e === 'worried' || e === 'sad') { ln(ex1 - 3, ey - 4, ex1 + 3, ey - 6); ln(ex2 - 3, ey - 6, ex2 + 3, ey - 4); }
     // mouth
     const mx = 5 * f, my = 6;
-    if (e === 'happy' || e === 'grin' || e === 'smug') { ctx.beginPath(); ctx.arc(mx, my - 2, e === 'grin' ? 5 : 4, 0.2, PI - 0.2); if (e === 'grin') { ctx.closePath(); ctx.fill(); } else ctx.stroke(); }
+    if (talk && Math.floor(t * 12) % 2 === 0) { ctx.beginPath(); ctx.ellipse(mx, my + 1, 3.2, 3.8, 0, 0, PI * 2); ctx.fill(); }
+    else if (e === 'happy' || e === 'grin' || e === 'smug') { ctx.beginPath(); ctx.arc(mx, my - 2, e === 'grin' ? 5 : 4, 0.2, PI - 0.2); if (e === 'grin') { ctx.closePath(); ctx.fill(); } else ctx.stroke(); }
     else if (e === 'shock' || e === 'scream') { ctx.beginPath(); ctx.ellipse(mx, my + 1, 3, 4.5, 0, 0, PI * 2); ctx.fill(); }
     else if (e === 'sad' || e === 'angry') { ctx.beginPath(); ctx.arc(mx, my + 3, 4, PI + 0.3, -0.3); ctx.stroke(); }
     else if (e === 'dead' || e === 'dizzy') { ctx.beginPath(); ctx.moveTo(mx - 4, my); ctx.quadraticCurveTo(mx - 2, my - 3, mx, my); ctx.quadraticCurveTo(mx + 2, my + 3, mx + 4, my); ctx.stroke(); }

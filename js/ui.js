@@ -106,6 +106,7 @@ const UI = (() => {
         ${sel('animSpeed', '🎬 Animation speed', [[1, 'Normal'], [1.5, 'Fast'], [2, 'Very fast']])}
         ${sel('textSpeed', '💬 Narration text', [[1, 'Typewriter'], [0, 'Instant']])}
         ${sel('shake', '📳 Screen shake', [['true', 'On'], ['false', 'Off']])}
+        ${sel('graphics', '🖥️ 3D graphics', [['high', 'High (real-time shadows)'], ['low', 'Low (faster)']])}
         <div class="row">${btn('⛶ Toggle Fullscreen', 'fullscreen')}</div>
         <h3>Save data</h3>
         <div class="row">${btn('📤 Export Save', 'export')}${btn('📥 Import Save', 'import')}${btn('🗑️ Reset Progress', 'reset', '', 'danger')}</div>
@@ -114,7 +115,7 @@ const UI = (() => {
       $('#screen').querySelectorAll('[data-set]').forEach(el => el.addEventListener('input', () => {
         const k = el.dataset.set; let v = el.value;
         if (el.type === 'range') { v = +v; el.nextElementSibling.textContent = Math.round(v * 100) + '%'; }
-        else if (k === 'shake') v = v === 'true'; else v = +v;
+        else if (k === 'shake') v = v === 'true'; else if (k !== 'graphics') v = +v;
         s[k] = v; applySettings(); Save.write();
       }));
     },
@@ -135,6 +136,7 @@ const UI = (() => {
   function applySettings() {
     const s = Save.d.settings;
     Sound.setVolumes({ music: s.music, sfx: s.sfx, amb: s.amb }); Render.setShake(s.shake);
+    World3D.setQuality(s.graphics || 'high'); Cinema.setQuality(s.graphics || 'high');
   }
 
   const ACTIONS = {
@@ -186,7 +188,7 @@ const UI = (() => {
     const step = node.step || (node.from ? Story.get(node.from).step : 1) || 1;
     $('#hud-progress').innerHTML = Array.from({ length: ch.steps }, (_, i) => `<i class="${i < step ? 'on' : ''}"></i>`).join('') + `<span>Checkpoint ${step}/${ch.steps}</span>`;
   }
-  function tickHud() { $('#btn-skip').classList.toggle('hidden', !(Game.phase === 'anim' && Game.mode !== 'menu')); }
+  function tickHud() { const cine = Game.phase === 'cine' || Game.phase === 'precine'; $('#hud').classList.toggle('cine', cine); $('#btn-skip').classList.toggle('hidden', !((Game.phase === 'anim' || cine) && Game.mode !== 'menu')); }
 
   // ---------- choices
   function showChoices(node, c, rec) {

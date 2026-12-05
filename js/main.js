@@ -3,7 +3,9 @@
 (() => {
   const app = document.getElementById('app'), cv = document.getElementById('cv');
   Save.load();
-  Render.init(cv);
+  World3D.init(document.getElementById('gl'), document.getElementById('glf'));
+  World3D.setQuality(Save.d.settings.graphics || 'high');
+  Render.init(cv, document.getElementById('ov'), document.getElementById('stage'));
   Sound.init();
   UI.applySettings();
 
@@ -16,7 +18,7 @@
 
   document.getElementById('btn-skip').addEventListener('click', e => { e.stopPropagation(); Game.skip(); });
   document.getElementById('btn-pause').addEventListener('click', e => { e.stopPropagation(); Game.pause(true); });
-  cv.addEventListener('pointerdown', e => {
+  document.getElementById('ov').addEventListener('pointerdown', e => {
     const r = cv.getBoundingClientRect();
     Game.poke((e.clientX - r.left) / r.width * 1280, (e.clientY - r.top) / r.height * 720);
   });
@@ -38,16 +40,16 @@
       return;
     }
     if (Game.phase === 'choices' && /^[1-9]$/.test(e.key)) { UI.pick(+e.key - 1); return; }
-    if ((k === 'Space' || e.key === 'Enter') && Game.phase === 'anim') { e.preventDefault(); Game.skip(); }
+    if ((k === 'Space' || e.key === 'Enter') && ['anim', 'cine', 'precine'].includes(Game.phase)) { e.preventDefault(); Game.skip(); }
   });
 
   let last = performance.now(), saveTimer = 0;
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; window.__fps = Math.round(0.9 * (window.__fps || 60) + 0.1 / Math.max(dt, 0.001));
     try {
       Game.update(dt); UI.updateAct(dt); UI.tickHud(); Game.draw();
       if (Game.mode === 'play' && !Game.paused) { Save.d.stats.playTime += dt; saveTimer += dt; if (saveTimer > 15) { saveTimer = 0; Save.write(); } }
-    } catch (err) { console.error(err); }
+    } catch (err) { console.error('LOOP', err && err.stack); }
     requestAnimationFrame(frame);
   }
   Game.toMenu();
